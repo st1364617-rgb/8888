@@ -1,0 +1,558 @@
+import React, { useState } from 'react';
+import { Calendar, MapPin, User, BookOpen, Phone, Mail, Send, CheckCircle, Briefcase, Award, Heart } from 'lucide-react';
+
+const App = () => {
+  // 流程狀態: 'edit' (填寫中) | 'success' (完成)
+  const [step, setStep] = useState('edit'); 
+  
+  const [formData, setFormData] = useState({
+    name: '',
+    idNumber: '',
+    department: '',
+    email: '',
+    phoneExt: '',
+    phoneMobile: '',
+    jobTitle: '',
+    jobTitleOther: '',
+    attendanceConfirmed: false,
+    languageLevel: '',
+    motivation: [],
+    motivationOther: ''
+  });
+
+  const [errors, setErrors] = useState({});
+
+  const handleInputChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    if (type === 'checkbox' && name === 'attendanceConfirmed') {
+      setFormData({ ...formData, [name]: checked });
+    } else if (name === 'motivation') {
+      const currentMotivations = formData.motivation;
+      let newMotivations;
+      if (checked) {
+        newMotivations = [...currentMotivations, value];
+      } else {
+        newMotivations = currentMotivations.filter(item => item !== value);
+      }
+      setFormData({ ...formData, motivation: newMotivations });
+    } else {
+      setFormData({ ...formData, [name]: value });
+    }
+    
+    // Clear error when user types
+    if (errors[name]) {
+      setErrors({ ...errors, [name]: '' });
+    }
+  };
+
+  const validate = () => {
+    const newErrors = {};
+    if (!formData.name) newErrors.name = '請輸入姓名';
+    if (!formData.idNumber) newErrors.idNumber = '請輸入人事號';
+    if (!formData.department) newErrors.department = '請輸入單位/科別';
+    if (!formData.email) newErrors.email = '請輸入 Email';
+    if (!formData.phoneExt && !formData.phoneMobile) newErrors.phone = '分機或手機請擇一填寫';
+    if (!formData.jobTitle) newErrors.jobTitle = '請選擇職稱';
+    if (formData.jobTitle === 'other' && !formData.jobTitleOther) newErrors.jobTitle = '請填寫其他職稱';
+    if (!formData.attendanceConfirmed) newErrors.attendanceConfirmed = '請確認出席意願';
+    if (!formData.languageLevel) newErrors.languageLevel = '請選擇台語程度';
+    if (formData.motivation.length === 0) newErrors.motivation = '請至少選擇一項參加動機';
+    if (formData.motivation.includes('other') && !formData.motivationOther) newErrors.motivation = '請填寫其他動機';
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  // 點擊 "送出報名表"
+  const handleSubmit = async (e) => { 
+    e.preventDefault();
+    if (validate()) {
+      // 填入您的 Google Apps Script 網頁應用程式網址
+      const scriptURL = "https://script.google.com/macros/s/AKfycbxfC-B0g62TcCgXlhzOkpfi5vyzXEMZrm95mAf-jOxu-pC7vFpEzn0mze6ldyF5qISu/exec"; 
+
+      // 顯示 loading 狀態 (可選)
+      const submitBtn = e.target;
+      const originalText = submitBtn.innerText;
+      submitBtn.innerText = "資料傳送中...";
+      submitBtn.disabled = true;
+
+      try {
+        await fetch(scriptURL, {
+          method: "POST",
+          // mode: "no-cors" 是關鍵，因為 Google Script 不支援跨域回應讀取
+          // 這表示我們無法檢查 response.ok，只能假設沒報錯就是成功
+          mode: "no-cors",
+          headers: {
+            "Content-Type": "text/plain", // 避免觸發 preflight 請求
+          },
+          body: JSON.stringify(formData),
+        });
+
+        // 成功後切換步驟
+        console.log('Form submitted successfully');
+        setStep('success'); 
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      } catch (error) {
+        console.error("Error!", error.message);
+        alert("發生錯誤，請稍後再試或聯絡主辦單位。");
+        // 恢復按鈕
+        submitBtn.innerText = originalText;
+        submitBtn.disabled = false;
+      }
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  // 輔助函式：取得職稱顯示文字
+  const getJobTitleDisplay = () => {
+    if (formData.jobTitle === 'other') return `其他：${formData.jobTitleOther}`;
+    return formData.jobTitle;
+  };
+
+  // 輔助函式：取得台語程度顯示文字
+  const getLevelDisplay = (val) => {
+    const map = {
+        'level1': '完全初學者（從零開始）',
+        'level2': '聽懂但不太會講',
+        'level3': '會講但不太會寫（不熟悉羅馬字）',
+        'level4': '會講也會寫（有羅馬字基礎）',
+    };
+    return map[val] || val;
+  };
+  
+  // 輔助函式：取得動機顯示文字
+  const getMotivationDisplay = () => {
+      return formData.motivation.map(m => {
+          if (m === 'other') return `其他：${formData.motivationOther}`;
+          return m;
+      });
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F4F2F0] text-[#4A4A4A] font-sans selection:bg-[#D8C8C2] selection:text-white pb-12">
+      
+      {/* Header Image/Banner Area */}
+      <div className="bg-[#8A9A9A] text-white py-12 px-4 shadow-md relative overflow-hidden">
+        <div className="absolute top-0 left-0 w-full h-full opacity-10 pointer-events-none">
+           {/* Decorative Pattern */}
+           <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+             <circle cx="5%" cy="10%" r="50" fill="white" />
+             <circle cx="90%" cy="80%" r="100" fill="white" />
+           </svg>
+        </div>
+        <div className="max-w-3xl mx-auto relative z-10 text-center">
+          <span className="inline-block py-1 px-3 border border-white/40 rounded-full text-sm mb-4 tracking-wider">
+            院內同仁專屬
+          </span>
+          <h1 className="text-3xl md:text-4xl font-bold tracking-wide mb-4 leading-tight">
+            115年台語羅馬字（白話字）研習營
+          </h1>
+          <p className="text-[#F4F2F0] text-lg font-light tracking-wider opacity-90">
+            精進台語力 · 提升醫療服務品質
+          </p>
+        </div>
+      </div>
+
+      <div className="max-w-3xl mx-auto px-4 -mt-8 relative z-20">
+        
+        {/* Info Cards Grid (Always visible now) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div className="bg-white p-6 rounded-xl shadow-sm border-t-4 border-[#D8C8C2] flex flex-col items-center text-center hover:-translate-y-1 transition-transform duration-300">
+              <Calendar className="w-8 h-8 text-[#D8C8C2] mb-3" />
+              <h3 className="font-semibold text-[#5E6E74] mb-1">時間</h3>
+              <p className="text-sm text-gray-600">115/1/10 & 1/17 (六)</p>
+              <p className="text-sm text-gray-500">08:00 - 12:00</p>
+            </div>
+            <div className="bg-white p-6 rounded-xl shadow-sm border-t-4 border-[#8A9A9A] flex flex-col items-center text-center hover:-translate-y-1 transition-transform duration-300">
+              <MapPin className="w-8 h-8 text-[#8A9A9A] mb-3" />
+              <h3 className="font-semibold text-[#5E6E74] mb-1">地點</h3>
+              <p className="text-sm text-gray-600">552 會議室</p>
+              <p className="text-sm text-gray-500">院內教學大樓</p>
+            </div>
+            <div className="bg-white p-6 rounded-xl shadow-sm border-t-4 border-[#A6B1A1] flex flex-col items-center text-center hover:-translate-y-1 transition-transform duration-300">
+              <BookOpen className="w-8 h-8 text-[#A6B1A1] mb-3" />
+              <h3 className="font-semibold text-[#5E6E74] mb-1">總時數</h3>
+              <p className="text-sm text-gray-600">共 8 小時</p>
+              <p className="text-sm text-gray-500">兩場皆必修</p>
+            </div>
+        </div>
+
+        {/* Progress Indicator (Stepper) - Simplified to 2 steps */}
+        <div className="flex justify-center mb-8">
+            <div className="flex items-center space-x-2 sm:space-x-4">
+                <div className={`flex items-center ${step === 'edit' ? 'text-[#8A9A9A] font-bold' : 'text-gray-400'}`}>
+                    <span className={`w-8 h-8 rounded-full flex items-center justify-center border-2 mr-2 ${step === 'edit' ? 'border-[#8A9A9A] bg-white' : 'border-gray-300 bg-gray-100'}`}>1</span>
+                    <span className="hidden sm:inline">填寫資料</span>
+                    <span className="inline sm:hidden">填寫</span>
+                </div>
+                <div className="w-8 sm:w-12 h-0.5 bg-gray-300"></div>
+                <div className={`flex items-center ${step === 'success' ? 'text-[#8A9A9A] font-bold' : 'text-gray-400'}`}>
+                    <span className={`w-8 h-8 rounded-full flex items-center justify-center border-2 mr-2 ${step === 'success' ? 'border-[#8A9A9A] bg-white' : 'border-gray-300 bg-gray-100'}`}>2</span>
+                    <span className="hidden sm:inline">報名完成</span>
+                    <span className="inline sm:hidden">完成</span>
+                </div>
+            </div>
+        </div>
+
+        {/* --- STEP 1: EDIT FORM --- */}
+        {step === 'edit' && (
+          <>
+            <div className="bg-white rounded-2xl shadow-sm p-8 mb-8">
+              <div className="mb-8">
+                <h2 className="text-2xl font-bold text-[#5E6E74] mb-4 flex items-center">
+                  <span className="w-2 h-8 bg-[#D8C8C2] mr-3 rounded-full"></span>
+                  活動宗旨與目標
+                </h2>
+                <p className="text-gray-600 leading-relaxed mb-4">
+                  鼓勵全院員工精進台語力，提升醫療服務品質。課程目標為讓初學者熟悉台灣傳統羅馬字「白話字」的拚字規則，進而能應用於臨床溝通與紀錄。
+                </p>
+              </div>
+
+              <div>
+                <h2 className="text-2xl font-bold text-[#5E6E74] mb-6 flex items-center">
+                  <span className="w-2 h-8 bg-[#8A9A9A] mr-3 rounded-full"></span>
+                  課程場次
+                </h2>
+                <div className="space-y-6">
+                  {/* Session 1 */}
+                  <div className="relative pl-8 border-l-2 border-[#E5E0DC]">
+                    <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-[#D8C8C2]"></div>
+                    <div className="mb-1 text-[#D8C8C2] font-bold">115/01/10 (六) 08:00–12:00</div>
+                    <h3 className="text-lg font-semibold text-[#5E6E74]">母音/子音/聲調與拚字規則</h3>
+                    <div className="mt-2 flex items-start text-sm text-gray-500">
+                      <User className="w-4 h-4 mr-2 mt-0.5 flex-shrink-0" />
+                      <span>講師：陳金花 / 成大台文系兼任助理教授</span>
+                    </div>
+                  </div>
+                  
+                  {/* Session 2 */}
+                  <div className="relative pl-8 border-l-2 border-[#E5E0DC]">
+                    <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-[#8A9A9A]"></div>
+                    <div className="mb-1 text-[#8A9A9A] font-bold">115/01/17 (六) 08:00–12:00</div>
+                    <h3 className="text-lg font-semibold text-[#5E6E74]">白話字簡史／拼字練習／成果檢測／Q&A</h3>
+                    <div className="mt-2 flex items-start text-sm text-gray-500">
+                      <User className="w-4 h-4 mr-2 mt-0.5 flex-shrink-0" />
+                      <span>講師：蔣為文 / 成大台文系教授</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <form className="bg-white rounded-2xl shadow-lg overflow-hidden">
+              <div className="bg-[#EAE6E3] px-8 py-4 border-b border-[#E0DBD7] flex items-center justify-between">
+                <h2 className="text-xl font-bold text-[#5E6E74]">線上報名表</h2>
+                <span className="text-xs text-gray-500 bg-white px-2 py-1 rounded-md shadow-sm">標記 * 為必填</span>
+              </div>
+
+              <div className="p-8 space-y-8">
+                {/* 1. Basic Info */}
+                <section>
+                  <h3 className="text-lg font-semibold text-[#8A9A9A] mb-4 border-b border-dashed border-[#D1D1D1] pb-2">
+                    一、基本資料
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="col-span-1">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">姓名 <span className="text-red-400">*</span></label>
+                      <input 
+                        type="text" 
+                        name="name"
+                        value={formData.name}
+                        onChange={handleInputChange}
+                        className={`w-full px-4 py-2 rounded-lg border ${errors.name ? 'border-red-300 bg-red-50' : 'border-gray-300 bg-[#FAFAFA]'} focus:outline-none focus:ring-2 focus:ring-[#8A9A9A] transition-colors`}
+                        placeholder="請輸入您的姓名"
+                      />
+                      {errors.name && <p className="text-red-400 text-xs mt-1">{errors.name}</p>}
+                    </div>
+
+                    <div className="col-span-1">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">人事號 <span className="text-red-400">*</span></label>
+                      <input 
+                        type="text" 
+                        name="idNumber"
+                        value={formData.idNumber}
+                        onChange={handleInputChange}
+                        className={`w-full px-4 py-2 rounded-lg border ${errors.idNumber ? 'border-red-300 bg-red-50' : 'border-gray-300 bg-[#FAFAFA]'} focus:outline-none focus:ring-2 focus:ring-[#8A9A9A] transition-colors`}
+                        placeholder="如：A12345"
+                      />
+                      {errors.idNumber && <p className="text-red-400 text-xs mt-1">{errors.idNumber}</p>}
+                    </div>
+
+                    <div className="col-span-1">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">單位／科別 <span className="text-red-400">*</span></label>
+                      <input 
+                        type="text" 
+                        name="department"
+                        value={formData.department}
+                        onChange={handleInputChange}
+                        className={`w-full px-4 py-2 rounded-lg border ${errors.department ? 'border-red-300 bg-red-50' : 'border-gray-300 bg-[#FAFAFA]'} focus:outline-none focus:ring-2 focus:ring-[#8A9A9A] transition-colors`}
+                        placeholder="例：內科部 加護病房"
+                      />
+                      {errors.department && <p className="text-red-400 text-xs mt-1">{errors.department}</p>}
+                    </div>
+
+                    <div className="col-span-1">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Email <span className="text-red-400">*</span></label>
+                      <input 
+                        type="email" 
+                        name="email"
+                        value={formData.email}
+                        onChange={handleInputChange}
+                        className={`w-full px-4 py-2 rounded-lg border ${errors.email ? 'border-red-300 bg-red-50' : 'border-gray-300 bg-[#FAFAFA]'} focus:outline-none focus:ring-2 focus:ring-[#8A9A9A] transition-colors`}
+                        placeholder="將用於通知課程資訊"
+                      />
+                      {errors.email && <p className="text-red-400 text-xs mt-1">{errors.email}</p>}
+                    </div>
+
+                    <div className="col-span-1 md:col-span-2">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">聯絡電話 <span className="text-red-400">*</span> <span className="text-xs text-gray-500 font-normal">(分機/手機 擇一必填)</span></label>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="relative">
+                           <span className="absolute left-3 top-2.5 text-gray-400 text-sm">分機</span>
+                           <input 
+                             type="text" 
+                             name="phoneExt"
+                             value={formData.phoneExt}
+                             onChange={handleInputChange}
+                             className={`w-full pl-12 pr-4 py-2 rounded-lg border ${errors.phone ? 'border-red-300 bg-red-50' : 'border-gray-300 bg-[#FAFAFA]'} focus:outline-none focus:ring-2 focus:ring-[#8A9A9A]`}
+                             placeholder="1234"
+                           />
+                        </div>
+                        <div className="relative">
+                           <span className="absolute left-3 top-2.5 text-gray-400 text-sm">手機</span>
+                           <input 
+                             type="text" 
+                             name="phoneMobile"
+                             value={formData.phoneMobile}
+                             onChange={handleInputChange}
+                             className={`w-full pl-12 pr-4 py-2 rounded-lg border ${errors.phone ? 'border-red-300 bg-red-50' : 'border-gray-300 bg-[#FAFAFA]'} focus:outline-none focus:ring-2 focus:ring-[#8A9A9A]`}
+                             placeholder="0912-345678"
+                           />
+                        </div>
+                      </div>
+                      {errors.phone && <p className="text-red-400 text-xs mt-1">{errors.phone}</p>}
+                    </div>
+
+                    <div className="col-span-1 md:col-span-2">
+                      <label className="block text-sm font-medium text-gray-700 mb-3">職稱 (請單選) <span className="text-red-400">*</span></label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                        {['醫師', '醫護人員', '醫技人員', '行政人員'].map((title) => (
+                          <label key={title} className={`relative flex items-center p-3 rounded-lg border cursor-pointer transition-all ${formData.jobTitle === title ? 'border-[#8A9A9A] bg-[#8A9A9A]/10' : 'border-gray-200 hover:bg-gray-50'}`}>
+                            <input 
+                              type="radio" 
+                              name="jobTitle" 
+                              value={title} 
+                              checked={formData.jobTitle === title}
+                              onChange={handleInputChange}
+                              className="w-4 h-4 text-[#8A9A9A] border-gray-300 focus:ring-[#8A9A9A]"
+                            />
+                            <span className="ml-2 text-sm text-gray-700">{title}</span>
+                          </label>
+                        ))}
+                      </div>
+                       <div className="mt-3 flex items-center">
+                            <label className="flex items-center mr-3 cursor-pointer">
+                                <input 
+                                type="radio" 
+                                name="jobTitle" 
+                                value="other" 
+                                checked={formData.jobTitle === 'other'}
+                                onChange={handleInputChange}
+                                className="w-4 h-4 text-[#8A9A9A] border-gray-300 focus:ring-[#8A9A9A]"
+                                />
+                                <span className="ml-2 text-sm text-gray-700">其他：</span>
+                            </label>
+                            <input 
+                                type="text" 
+                                name="jobTitleOther"
+                                value={formData.jobTitleOther}
+                                onChange={(e) => setFormData({...formData, jobTitle: 'other', jobTitleOther: e.target.value})}
+                                disabled={formData.jobTitle !== 'other'}
+                                className="flex-1 border-b border-gray-300 focus:border-[#8A9A9A] focus:outline-none px-1 py-0.5 bg-transparent disabled:bg-gray-50"
+                            />
+                        </div>
+                      {errors.jobTitle && <p className="text-red-400 text-xs mt-1">{errors.jobTitle}</p>}
+                    </div>
+                  </div>
+                </section>
+
+                {/* 2. Course Confirmation */}
+                <section>
+                  <h3 className="text-lg font-semibold text-[#8A9A9A] mb-4 border-b border-dashed border-[#D1D1D1] pb-2">
+                    二、課程與程度確認
+                  </h3>
+                  
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">課程出席確認 <span className="text-red-400">*</span></label>
+                    <div className={`p-4 rounded-lg border ${errors.attendanceConfirmed ? 'border-red-300 bg-red-50' : 'border-[#A6B1A1]/30 bg-[#A6B1A1]/5'}`}>
+                        <label className="flex items-start cursor-pointer">
+                            <input 
+                                type="checkbox" 
+                                name="attendanceConfirmed" 
+                                checked={formData.attendanceConfirmed}
+                                onChange={handleInputChange}
+                                className="mt-1 w-5 h-5 text-[#8A9A9A] rounded border-gray-300 focus:ring-[#8A9A9A]"
+                            />
+                            <span className="ml-3 text-sm text-gray-700 leading-relaxed">
+                                我確認 <strong>1/10 (六)</strong> 及 <strong>1/17 (六)</strong> 兩場課程皆可 <strong>全程參加</strong> (共 8 小時)。
+                            </span>
+                        </label>
+                    </div>
+                     {errors.attendanceConfirmed && <p className="text-red-400 text-xs mt-1">{errors.attendanceConfirmed}</p>}
+                  </div>
+
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 mb-3">台語程度 (請單選，供講師參考) <span className="text-red-400">*</span></label>
+                    <div className="space-y-2">
+                        {[
+                            { val: 'level1', label: '完全初學者（從零開始）' },
+                            { val: 'level2', label: '聽懂但不太會講' },
+                            { val: 'level3', label: '會講但不太會寫（不熟悉羅馬字）' },
+                            { val: 'level4', label: '會講也會寫（有羅馬字基礎）' },
+                        ].map((opt) => (
+                            <label key={opt.val} className="flex items-center cursor-pointer group">
+                                 <div className={`w-5 h-5 rounded-full border flex items-center justify-center mr-3 transition-colors ${formData.languageLevel === opt.val ? 'border-[#D8C8C2] bg-[#D8C8C2]' : 'border-gray-300 group-hover:border-[#D8C8C2]'}`}>
+                                    {formData.languageLevel === opt.val && <div className="w-2 h-2 bg-white rounded-full"></div>}
+                                 </div>
+                                 <input 
+                                    type="radio" 
+                                    name="languageLevel" 
+                                    value={opt.val} 
+                                    checked={formData.languageLevel === opt.val}
+                                    onChange={handleInputChange}
+                                    className="hidden"
+                                 />
+                                 <span className={`text-sm ${formData.languageLevel === opt.val ? 'text-[#5E6E74] font-medium' : 'text-gray-600'}`}>{opt.label}</span>
+                            </label>
+                        ))}
+                    </div>
+                    {errors.languageLevel && <p className="text-red-400 text-xs mt-1">{errors.languageLevel}</p>}
+                  </div>
+
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 mb-3">參加動機 (可複選) <span className="text-red-400">*</span></label>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {[
+                            { id: 'm1', label: '提升台語口語能力', icon: <Briefcase className="w-4 h-4 text-[#8A9A9A]" /> },
+                            { id: 'm2', label: '學習台語書寫（羅馬字）', icon: <BookOpen className="w-4 h-4 text-[#8A9A9A]" /> },
+                            { id: 'm3', label: '提升對台語病患的服務品質', icon: <Heart className="w-4 h-4 text-[#8A9A9A]" /> },
+                            { id: 'm4', label: '認識更多台語文化', icon: <Award className="w-4 h-4 text-[#8A9A9A]" /> },
+                        ].map((opt) => (
+                             <label key={opt.id} className={`flex items-center p-3 rounded-lg border cursor-pointer transition-all ${formData.motivation.includes(opt.label) ? 'border-[#8A9A9A] bg-[#F4F6F6]' : 'border-gray-200 hover:bg-gray-50'}`}>
+                                <input 
+                                    type="checkbox" 
+                                    name="motivation" 
+                                    value={opt.label} 
+                                    checked={formData.motivation.includes(opt.label)}
+                                    onChange={handleInputChange}
+                                    className="w-4 h-4 text-[#8A9A9A] rounded border-gray-300 focus:ring-[#8A9A9A]"
+                                />
+                                <span className="ml-3 text-sm text-gray-700 flex items-center gap-2">
+                                    {opt.icon}
+                                    {opt.label}
+                                </span>
+                             </label>
+                        ))}
+                    </div>
+                    {/* Other Motivation */}
+                     <div className="mt-3 flex items-center px-3">
+                        <label className="flex items-center mr-3 cursor-pointer min-w-fit">
+                            <input 
+                                type="checkbox" 
+                                name="motivation" 
+                                value="other" 
+                                checked={formData.motivation.includes('other')}
+                                onChange={handleInputChange}
+                                className="w-4 h-4 text-[#8A9A9A] rounded border-gray-300 focus:ring-[#8A9A9A]"
+                            />
+                            <span className="ml-2 text-sm text-gray-700">其他：</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            value={formData.motivationOther}
+                            onChange={(e) => {
+                                 if (!formData.motivation.includes('other')) {
+                                     setFormData({ ...formData, motivation: [...formData.motivation, 'other'], motivationOther: e.target.value });
+                                 } else {
+                                     setFormData({ ...formData, motivationOther: e.target.value });
+                                 }
+                            }}
+                            className="flex-1 border-b border-gray-300 focus:border-[#8A9A9A] focus:outline-none px-1 py-0.5 bg-transparent"
+                        />
+                    </div>
+                    {errors.motivation && <p className="text-red-400 text-xs mt-1">{errors.motivation}</p>}
+                  </div>
+                </section>
+
+                <div className="pt-6">
+                  <button 
+                    onClick={handleSubmit}
+                    className="w-full bg-[#8A9A9A] hover:bg-[#7A8A8A] text-white font-bold py-4 rounded-lg shadow-md hover:shadow-lg transform transition hover:-translate-y-0.5 flex items-center justify-center text-lg tracking-widest"
+                  >
+                    <Send className="w-5 h-5 mr-2" />
+                    送出報名表
+                  </button>
+                  <p className="text-center text-gray-400 text-xs mt-4">
+                    請再次確認您的 Email 與聯絡電話是否正確，以免錯過課程通知。
+                  </p>
+                </div>
+              </div>
+            </form>
+          </>
+        )}
+
+        {/* --- STEP 2: PREVIEW MODE --- (REMOVED) */}
+
+        {/* --- STEP 2: SUCCESS --- */}
+        {step === 'success' && (
+           <div className="bg-white rounded-2xl shadow-lg overflow-hidden p-12 text-center animate-in zoom-in duration-300">
+              <div className="w-24 h-24 bg-[#A6B1A1]/20 rounded-full flex items-center justify-center mx-auto mb-6">
+                 <CheckCircle className="w-12 h-12 text-[#8A9A9A]" />
+              </div>
+              <h3 className="text-3xl font-bold text-[#5E6E74] mb-4">報名成功！</h3>
+              <p className="text-gray-600 mb-8 text-lg">
+                感謝您的報名。我們已收到您的資料。<br/>
+                課前通知將寄至您的信箱：<br/>
+                <span className="font-bold text-[#8A9A9A] mt-2 inline-block border-b-2 border-[#D8C8C2]">{formData.email}</span>
+              </p>
+              
+              <div className="bg-[#F4F2F0] p-6 rounded-xl max-w-md mx-auto text-left mb-8">
+                  <h4 className="text-[#5E6E74] font-bold mb-2 text-center">溫馨提醒</h4>
+                  <ul className="list-disc list-inside text-gray-600 space-y-1 text-sm">
+                      <li>請記得將 <strong>1/10</strong> 及 <strong>1/17</strong> 上午時間預留下來。</li>
+                      <li>地點位於 <strong>院內教學大樓 552 會議室</strong>。</li>
+                      <li>若有異動，請務必提前告知主辦單位。</li>
+                  </ul>
+              </div>
+
+              <button 
+                onClick={() => window.location.reload()}
+                className="inline-block bg-[#D8C8C2] hover:bg-[#C8B8B2] text-white font-bold py-3 px-8 rounded-lg transition-colors"
+              >
+                關閉
+              </button>
+           </div>
+        )}
+        
+        {/* Footer */}
+        <div className="mt-12 text-center pb-8 border-t border-[#E0DBD7] pt-8">
+          <h4 className="text-[#5E6E74] font-bold mb-2">聯絡資訊</h4>
+          <p className="text-gray-500 text-sm mb-1">主辦單位：教學部</p>
+          <p className="text-gray-500 text-sm flex items-center justify-center gap-2">
+             <User className="w-3 h-3" /> 聯絡人：林淑雅
+             <span className="mx-1">|</span>
+             <Phone className="w-3 h-3" /> 分機 57438
+          </p>
+          <p className="text-gray-500 text-sm mt-1 flex items-center justify-center gap-1">
+            <Mail className="w-3 h-3" /> cmh90022@mail.chimei.org.tw
+          </p>
+        </div>
+      </div>
+
+    </div>
+  );
+};
+
+export default App;
